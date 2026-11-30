@@ -22,6 +22,21 @@ class TestApi(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("配绳".encode(), resp.data)
 
+    def test_index_uses_ordered_submission_queue(self):
+        # 前端必须按点击顺序核对提交；旧的“全局请求序号直接丢弃”方式
+        # 会让先点的提交结果被后点的请求挤掉。
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("processQueue", html)
+        self.assertIn("核对中", html)
+        self.assertNotIn("requestSeq", html)
+        self.assertNotIn("isStale", html)
+
+    def test_index_keeps_apply_buttons_enabled_while_pending(self):
+        # 等待求解时仍可继续提交：应用/取消按钮不得按在途请求数禁用。
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn('btn.disabled = pendingCount', html)
+        self.assertNotIn('drop.disabled = pendingCount', html)
+
     def test_valid_request_two_treadle_combo(self):
         current = [
             [1, 0, 0, 0],
